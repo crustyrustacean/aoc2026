@@ -1,0 +1,5 @@
+# Shared cargo configuration for the workspace.
+
+[alias]
+# Clippy across every crate; warnings fail the run.
+lint = "clippy --workspace --all-targets -- -D warnings"
