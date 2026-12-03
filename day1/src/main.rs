@@ -96,16 +96,38 @@ fn parse_ids(input: &str) -> Vec<u64> {
 }
 
 fn part1(input: &str) -> u64 {
-    let ids = parse_ids(input);                      // stage 1 [DONE]             // stage 2 [DONE]
+    let ids = parse_ids(input);
     let mut pairs = id_count_pairs(&ids);
     pairs.sort_by(|a, b| b.1.cmp(&a.1));
     pairs[0].0 * pairs[1].0 * pairs[2].0
     
 }
 
+// ============================================================================
+// PART 2 MAP — same pipeline, the question inverts: three LEAST common
+//
+//   ids ──id_count_pairs──▶ pairs        (stage 3 REUSED, no changes)
+//       ──sort by count ASCENDING──▶     (the sort card, flipped:
+//                                         a.1.cmp(&b.1) — swap the operands)
+//       ──multiply three IDs──▶          (.0 again — the bottom three now)
+//
+//   THE TRAP: ties at the bottom. Turned out empty — bottom tier was clean;
+//   the real bug was a DOUBLE sort flip (params renamed AND body flipped =
+//   net zero). Rule: invert exactly ONE thing. Caught by part2's test.
+//   ──▶ ★ accepted Dec 3. part2 = part1's pipeline, inverted tail.
+// ============================================================================
+
+fn part2(input: &str) -> u64 {
+    let ids = parse_ids(input);                      // stage 1 [DONE]             // stage 2 [DONE]
+    let mut pairs = id_count_pairs(&ids);
+    pairs.sort_by(|a, b| a.1.cmp(&b.1));
+    pairs[0].0 * pairs[1].0 * pairs[2].0
+}
+
 fn main() -> std::io::Result<()> {
     let raw_input = get_raw_input("inputs/day_1.txt")?;
     println!("{}", part1(&raw_input));
+    println!("{}", part2(&raw_input));
 
     Ok(())
 }
@@ -132,6 +154,13 @@ mod tests {
     fn part1_solves_the_published_example() {
         // Expected value straight from the puzzle text: 76 * 57 * 43.
         assert_eq!(part1(SAMPLE), 186_276);
+    }
+
+    #[test]
+    fn part2_solves_the_published_example() {
+        // From part 2's text: least common are 45, 78, 55; 45*78*55 = 193050.
+        // If this fails with a tie trouble, print pairs and count the bottom tier.
+        assert_eq!(part2(SAMPLE), 193_050);
     }
 
     #[test]
