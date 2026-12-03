@@ -9,3 +9,6 @@
 # OS files
 .DS_Store
 Thumbs.db
+
+# Private session notes: plans, contracts, rep logs
+.plans/
