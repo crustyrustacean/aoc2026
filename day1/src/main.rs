@@ -100,7 +100,6 @@ fn part1(input: &str) -> u64 {
     let mut pairs = id_count_pairs(&ids);
     pairs.sort_by(|a, b| b.1.cmp(&a.1));
     pairs[0].0 * pairs[1].0 * pairs[2].0
-    
 }
 
 // ============================================================================
@@ -118,7 +117,7 @@ fn part1(input: &str) -> u64 {
 // ============================================================================
 
 fn part2(input: &str) -> u64 {
-    let ids = parse_ids(input);                      // stage 1 [DONE]             // stage 2 [DONE]
+    let ids = parse_ids(input); // stage 1 [DONE]             // stage 2 [DONE]
     let mut pairs = id_count_pairs(&ids);
     pairs.sort_by(|a, b| a.1.cmp(&b.1));
     pairs[0].0 * pairs[1].0 * pairs[2].0
@@ -216,10 +215,7 @@ mod tests {
         // The exact trace from our conversation:
         // ids = [57, 55, 57, 57, 90]
         let ids = vec![57, 55, 57, 57, 90];
-        assert_eq!(
-            id_count_pairs(&ids),
-            vec![(57, 3), (55, 1), (90, 1)]
-        );
+        assert_eq!(id_count_pairs(&ids), vec![(57, 3), (55, 1), (90, 1)]);
     }
 
     #[test]
