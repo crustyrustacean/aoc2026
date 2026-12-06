@@ -149,21 +149,49 @@ fn part1(input: &str) -> u64 {
 }
 
 // ============================================================================
-// PART 2
+// PART 2 — ONE GIANT BARCODE
 //
-// Unknown until Part 1 is submitted and the second half unlocks.
+// WHAT CHANGES: the document was never a list of barcodes. It is ONE
+// barcode with stray newlines scattered through it. Remove them (glue
+// every line together, in order) and find the shortest instruction word
+// for the result.
+//
+// WHAT STAYS: the rule. The printer still repeats a word and cuts it off
+// at the barcode's length, a `?` still matches anything, and "does some
+// word of length p work?" is still "do the readable letters agree within
+// every group of positions p apart?". Part 1's `period_works` and
+// `shortest_period` are reused WITHOUT ANY CHANGE.
+//
+// WHY NOT 20000 x 20000: `shortest_period` tries p = 1, 2, 3, ... and
+// STOPS at the first that works. Each try costs one pass over the barcode.
+// For this input the answer is four digits long, so that is about a
+// thousand passes over 20,000 letters — a few tens of millions of letter
+// comparisons, well under a tenth of a second. No new algorithm needed;
+// if the answer were near 20000 it would be a different story, and then
+// the tool would be "only try p values related by divisibility" (if p
+// works, so do 2p, 3p, ...).
 // ============================================================================
 
-// PART 2 — pipeline: raw text -> answer
+/// Glue every line together into one barcode: the same letters in the same
+/// order, with the newlines removed.
+fn join_barcodes(barcodes: &[&str]) -> String {
+    // `concat` on a slice of `&str` pastes them end to end into a new
+    // `String`. The pieces are borrowed from the input, so the result has
+    // to be an owned String — it can't point at letters that were never
+    // adjacent in the input.
+    barcodes.concat()
+}
+
+// PART 2 — pipeline: raw text -> one giant barcode -> its shortest period
 fn part2(input: &str) -> u64 {
-    let _barcodes = parse_barcodes(input);
-    0
+    let giant = join_barcodes(&parse_barcodes(input));
+    shortest_period(&giant) as u64
 }
 
 fn main() -> std::io::Result<()> {
     let raw_input = get_raw_input("inputs/day_4.txt")?;
     println!("{}", part1(&raw_input)); // 8073
-    println!("{}", part2(&raw_input)); // ?
+    println!("{}", part2(&raw_input)); // 1861
 
     Ok(())
 }
@@ -364,10 +392,62 @@ mod tests {
         assert_eq!(part1(""), 0);
     }
 
+    // -- PART 2 gates ---------------------------------------------------------
+
+    // The puzzle's part-2 example: a document that is really one barcode
+    // with newlines in it. Published answer: 16 (e.g. rrovbrgogryybvro).
+    const SAMPLE2: &str = "rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r
+";
+
     #[test]
-    fn sample_part2_is_unknown() {
-        // Part 2's rule isn't known yet — this gate exists so the test
-        // module has the same shape as the other days.
-        assert_eq!(part2(SAMPLE), 0);
+    fn join_barcodes_removes_the_newlines() {
+        let joined = join_barcodes(&parse_barcodes(SAMPLE2));
+        assert_eq!(joined, "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r");
+        assert_eq!(joined.chars().count(), 70);
+    }
+
+    #[test]
+    fn sample2_part2_costs_16() {
+        assert_eq!(part2(SAMPLE2), 16);
+    }
+
+    #[test]
+    fn the_published_part2_word_really_works() {
+        // The puzzle offers rrovbrgogryybvro as one valid instruction
+        // word. Check that claim directly instead of trusting it: the
+        // printer plays that word, the output is chopped at 70, and every
+        // readable letter of the joined barcode must match.
+        let joined = join_barcodes(&parse_barcodes(SAMPLE2));
+        assert!(reproduces("rrovbrgogryybvro", &joined));
+        // And no shorter word can: lengths 1..=15 all fail.
+        for p in 1..16 {
+            assert!(!period_works(&joined, p), "p = {p} should not work");
+        }
+    }
+
+    #[test]
+    fn part2_reuses_part1_functions_on_the_giant_barcode() {
+        // part2 must be nothing more than "join, then shortest_period".
+        let joined = join_barcodes(&parse_barcodes(SAMPLE2));
+        assert_eq!(part2(SAMPLE2), shortest_period(&joined) as u64);
+    }
+
+    #[test]
+    fn empty_input_part2_is_zero() {
+        // An empty barcode needs no instructions.
+        assert_eq!(part2(""), 0);
     }
 }
