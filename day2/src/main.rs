@@ -118,8 +118,6 @@ fn part1(input: &str, robot: &mut Robot) -> u64 {
     }
 
     robot.odometer
-
-    
 }
 
 fn part2(input: &str) -> u64 {
@@ -133,11 +131,11 @@ fn part2(input: &str) -> u64 {
             'g' => 3,
             'b' => 4,
             'v' => 5,
-            _ => unreachable!("letter outside roygbv got past parse_program: {letter}")
+            _ => unreachable!("letter outside roygbv got past parse_program: {letter}"),
         };
         counts[slot] += 1;
     }
-    
+
     let mut total = 0u64;
     let mut current = 0usize;
     for _ in 0..program.len() {
