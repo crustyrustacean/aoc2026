@@ -4,32 +4,39 @@ version = 4
 
 [[package]]
 name = "common"
-version = "0.2.1"
+version = "0.5.1"
 
 [[package]]
 name = "day1"
-version = "0.2.1"
+version = "0.5.1"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day2"
-version = "0.2.1"
+version = "0.5.1"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day3"
-version = "0.2.1"
+version = "0.5.1"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day4"
-version = "0.2.1"
+version = "0.5.1"
+dependencies = [
+ "common",
+]
+
+[[package]]
+name = "day5"
+version = "0.5.1"
 dependencies = [
  "common",
 ]
