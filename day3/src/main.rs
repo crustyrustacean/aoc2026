@@ -85,7 +85,8 @@ fn count_squares(grid: &[Vec<char>]) -> usize {
                 if grid[r][c] == '#'             // top-left
                     && grid[r][c + s] == '#'     // top-right
                     && grid[r + s][c] == '#'     // bottom-left
-                    && grid[r + s][c + s] == '#' // bottom-right
+                    && grid[r + s][c + s] == '#'
+                // bottom-right
                 {
                     count += 1;
                 }
@@ -106,7 +107,7 @@ fn count_squares(grid: &[Vec<char>]) -> usize {
 // ============================================================================
 fn part1(input: &str) -> u64 {
     let grid = parse_grid(input); // text -> rows of cells
-    count_squares(&grid) as u64   // usize (a count/index type) -> u64
+    count_squares(&grid) as u64 // usize (a count/index type) -> u64
 }
 
 // ============================================================================
@@ -320,8 +321,8 @@ mod tests {
         let text = "#...#\n.....\n.....\n.....\n#...#\n";
         let grid = parse_grid(text);
 
-        assert_eq!(grid.len(), 5);              // rows
-        assert_eq!(grid[0].len(), 5);           // columns
+        assert_eq!(grid.len(), 5); // rows
+        assert_eq!(grid[0].len(), 5); // columns
         assert_eq!(grid[0][0], '#');
         assert_eq!(grid[4][4], '#');
         assert_eq!(grid[2][2], '.');

@@ -134,10 +134,7 @@ fn shortest_period(barcode: &str) -> usize {
 
 fn parse_barcodes(input: &str) -> Vec<&str> {
     // Blank lines, should there be any, are not barcodes.
-    input
-        .lines()
-        .filter(|line| !line.is_empty())
-        .collect()
+    input.lines().filter(|line| !line.is_empty()).collect()
 }
 
 // PART 1 — pipeline: raw text -> barcodes -> one period each -> sum
@@ -350,7 +347,11 @@ mod tests {
     fn shortest_period_by_brute_force(barcode: &str) -> usize {
         let n = barcode.chars().count();
         (1..=n)
-            .find(|&p| all_words(p).into_iter().any(|word| reproduces(&word, barcode)))
+            .find(|&p| {
+                all_words(p)
+                    .into_iter()
+                    .any(|word| reproduces(&word, barcode))
+            })
             .expect("the barcode itself, holes filled in, always works")
     }
 
@@ -368,8 +369,8 @@ mod tests {
     #[test]
     fn fast_version_agrees_with_brute_force_on_tricky_cases() {
         let cases = [
-            "?", "r", "rr", "rb", "r?", "?r", "??", "o?v", "r?r", "r?b?r",
-            "??r??r??", "r?y?b?v?", "roygbv", "rb?rb?", "???r???r",
+            "?", "r", "rr", "rb", "r?", "?r", "??", "o?v", "r?r", "r?b?r", "??r??r??", "r?y?b?v?",
+            "roygbv", "rb?rb?", "???r???r",
         ];
         for barcode in cases {
             assert_eq!(
@@ -415,7 +416,10 @@ b?g??
     #[test]
     fn join_barcodes_removes_the_newlines() {
         let joined = join_barcodes(&parse_barcodes(SAMPLE2));
-        assert_eq!(joined, "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r");
+        assert_eq!(
+            joined,
+            "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r"
+        );
         assert_eq!(joined.chars().count(), 70);
     }
 
