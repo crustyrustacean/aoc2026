@@ -1,7 +1,7 @@
 // src/main.rs
 
 // ============================================================================
-// DAY 5 — PART 1
+// DAY 5
 //
 //   raw text ──parse──▶ Vec<Button> ──crank──▶ reachable set ──▶ sum
 //     (1)                (2)            (3)           (4)
@@ -10,11 +10,15 @@
 //                              sort each token into a Button
 //   stage 2  FancyMicrowave    [DONE] Jeff's own design: display =
 //                              starting state, controls = the menu
-//   stage 3  reachable_values  [DONE] the crank: pile starts at the
-//                              display; 3 rounds of "hold every value
-//                              fixed, walk the menu, keep every landing"
-//   stage 4  part1             [DONE] machine → crank → sum
-//             ──▶ ★ 18957, accepted Dec 7. Every stage Jeff's.
+//   stage 3  reachable_values  [DONE, part 1] the crank: pile starts
+//                              at the display; 3 rounds of "hold every
+//                              value fixed, walk the menu, keep every
+//                              landing"
+//            every_value      [DONE, part 2] same crank, unbounded:
+//                              rounds repeat until a full round adds
+//                              nothing (stop = size of pile unchanged)
+//   stage 4  part1 / part2     [DONE] machine → crank → sum
+//             ──▶ ★ 18957 (Dec 7) · ★ 40767683 (Dec 9). Every line Jeff's.
 //
 // HOW TO READ A PUZZLE LIKE THIS (the day's hardest-won lesson):
 //   The question sentence IS this program, read aloud:
@@ -27,6 +31,33 @@
 //   9 + 81 + 729 = 819 sequences — a few thousand operations, so
 //   "try everything" is legal and IS the solution. No cleverness
 //   anywhere; the cleverness was checking the size before panicking.
+//
+// PART 2 — the quantifier that changed, and what it demanded:
+//   "at most three presses" → "any number of presses".
+//   The WALK is unbounded, but the POND is not: a 4-digit screen can
+//   show only 10,000 values (0..=9999), and an only-growing pile drawn
+//   from a finite pond must eventually stabilize. Termination is
+//   DETECTED, not declared — there is no round count in the text:
+//     stop when the size of the pile doesn't change across a full
+//     round  (len before == len after; relative, not absolute —
+//     `len > 9999` never fires, some fish are unreachable).
+//   GUARD (his design pick: at the insert site): "if a button would
+//   push the display past four digits, it does nothing" — so a press
+//   landing > 9999 is vetoed, nothing inserted. The press_* functions
+//   stay pure arithmetic (screen law lives in the screen-walker, not
+//   in the buttons).
+//   LOOP: loop+break, condition at the BOTTOM — a counted loop's header
+//   can announce its contract because the count is known up front;
+//   here the count is discovered BY running, so the check belongs
+//   after a full round's work. (First attempt used `while` with the
+//   test in the header — it checked "has it grown yet?" before any
+//   round ran, and quit instantly.)
+//   THE FOSSIL BUG, kept as a lesson: when the guarded insert went in,
+//   an unguarded twin survived beside it — every oversized value stuck
+//   anyway, the pond lost its bottom, and "stabilize" became "hang."
+//   Diagnosed by asking WHY it hung (unbounded growth = guard not
+//   binding), fixed by deleting one line. Tests can't catch a valid,
+//   type-checking line; only the published numbers can.
 // ============================================================================
 
 use common::read_input;
@@ -221,6 +252,41 @@ fn reachable_values(microwave: &FancyMicrowave) -> HashSet<u64> {
     seen
 }
 
+/// The crank, part 2: the same engine with the count DISCOVERED, not
+/// declared. "Any number of presses" = repeat rounds until a full
+/// round adds nothing (his sentence: "stop when the size of the pile
+/// doesn't change"). The guard lives HERE, at the insert site — his
+/// design pick: a press landing >9999 is vetoed ("does nothing" per
+/// the spec), keeping the press_* functions pure arithmetic; the
+/// screen's law belongs to the screen-walker. Termination is guaranteed
+/// (only-growing pile, finite 10,000-value pond) and DETECTED by
+/// comparing len before/after each round — relative, not absolute:
+/// `len > 9999` would never fire, the pond has unreachable fish.
+fn every_value(microwave: &FancyMicrowave) -> HashSet<u64> {
+    let mut seen: HashSet<u64> = HashSet::from([microwave.display]);
+
+    loop {
+        let size_before = seen.len(); // capture ONCE per round, before its work
+        let frontier: Vec<u64> = seen.iter().copied().collect();
+        for v in frontier {
+            for b in &microwave.controls {
+                let result = microwave.press(v, &b);
+                if result <= 9999 {
+                    // the guard: check the LANDING, not the source —
+                    // 6000 is allowed to exist and even to halve.
+                    seen.insert(result);
+                }
+            }
+        }
+
+        if seen.len() == size_before {
+            break; // a full round added nothing: the pile is final, forever
+        }
+    }
+
+    seen
+}
+
 /// The pipeline: input → buttons → machine → pile → one number.
 /// part1's contract: take the puzzle's OWN input, return the answer.
 /// (The one time it ignored `_input` and hand-built buttons, it
@@ -231,10 +297,16 @@ fn part1(input: &str) -> u64 {
     reachable_values(&fancy_microwave).iter().sum()
 }
 
+fn part2(input: &str) -> u64 {
+    let buttons = parse_buttons(input);
+    let fancy_microwave = FancyMicrowave::new(0, buttons);
+    every_value(&fancy_microwave).iter().sum()
+}
+
 fn main() -> std::io::Result<()> {
     let raw_input = get_raw_input("inputs/day_5.txt")?;
     println!("{}", part1(&raw_input)); // 18957 — accepted Dec 7
-
+    println!("{}", part2(&raw_input)); // 40767683 — accepted Dec 9
     Ok(())
 }
 
@@ -342,16 +414,6 @@ mod tests {
     }
 
     #[test]
-    fn part1_reaches_4268() {
-        let raw_buttons = "[9] [*9] [/2] [1->9] [oct] [bksp]";
-        let buttons = parse_buttons(raw_buttons);
-        let fancy_test_microwave = FancyMicrowave::new(0, buttons);
-        let values = reachable_values(&fancy_test_microwave);
-        assert_eq!(values.iter().sum::<u64>(), 4268); // the puzzle's published total
-        assert_eq!(values.len(), 22); // 21 published + 0 itself (the "no presses" value; adds nothing to the sum)
-    }
-
-    #[test]
     fn parse_button_sorts_every_shape() {
         assert_eq!(parse_button("[oct]"), Button::Oct);
         assert_eq!(parse_button("[bksp]"), Button::Backspace);
@@ -365,5 +427,25 @@ mod tests {
     fn parse_buttons_reads_a_whole_line() {
         let buttons = parse_buttons("[*8] [oct] [0->9] [*7] [/2] [1->9] [bksp] [3] [2]");
         assert_eq!(buttons.len(), 9);
+    }
+
+    #[test]
+    fn part1_reaches_4268() {
+        let raw_buttons = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+        let buttons = parse_buttons(raw_buttons);
+        let fancy_test_microwave = FancyMicrowave::new(0, buttons);
+        let values = reachable_values(&fancy_test_microwave);
+        assert_eq!(values.iter().sum::<u64>(), 4268); // the puzzle's published total
+        assert_eq!(values.len(), 22); // 21 published + 0 itself (the "no presses" value; adds nothing to the sum)
+    }
+
+    #[test]
+    fn part2_reaches_35332647() {
+        let raw_buttons = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+        let buttons = parse_buttons(raw_buttons);
+        let fancy_test_microwave = FancyMicrowave::new(0, buttons);
+        let values = every_value(&fancy_test_microwave);
+        assert_eq!(values.iter().sum::<u64>(), 35332647); // the puzzle's published total
+        assert!(values.len() < 10000); // the pond has unreachable fish — exact count is not published
     }
 }
