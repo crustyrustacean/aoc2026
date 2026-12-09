@@ -175,15 +175,21 @@ mod tests {
 
     use super::*;
 
-    const SAMPLE1: &str = include_str!("../../inputs/day_2_sample1.txt");
-    const SAMPLE2: &str = include_str!("../../inputs/day_2_sample2.txt");
-    const SAMPLE3: &str = include_str!("../../inputs/day_2_sample3.txt");
-    const SAMPLE4: &str = include_str!("../../inputs/day_2_sample4.txt");
+    /// The puzzle's published examples, hardcoded as fixtures (were
+    /// `inputs/day_2_sampleN.txt`). Single lines, no trailing newline.
+    const SAMPLE1: &str = "obbvb";
+    const SAMPLE2: &str = "roygbv";
+    const SAMPLE3: &str = "vbgyor";
+    const SAMPLE4: &str = "vvvvvv";
 
     #[test]
     fn read_input_works() {
-        let raw = get_raw_input("inputs/day_2_sample1.txt").unwrap();
-        assert_eq!(raw.chars().count(), 5, "sample is 5 characters long");
+        let raw = get_raw_input("inputs/day_2.txt").unwrap();
+        assert_eq!(
+            raw.trim().chars().count(),
+            1076,
+            "real input is 1076 letters on one line"
+        );
     }
 
     #[test]

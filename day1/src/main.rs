@@ -135,17 +135,38 @@ fn main() -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    /// The published example from the puzzle text, kept in-repo as
-    /// `inputs/day_1_sample.txt`.
-    const SAMPLE: &str = include_str!("../../inputs/day_1_sample.txt");
+    /// The published example from the puzzle text, hardcoded as a fixture
+    /// (was `inputs/day_1_sample.txt`). Kept byte-faithful to that file:
+    /// CRLF line endings, no trailing newline.
+    const SAMPLE: &str = "57\r\n\
+                          57\r\n\
+                          55\r\n\
+                          57\r\n\
+                          76\r\n\
+                          78\r\n\
+                          57\r\n\
+                          45\r\n\
+                          43\r\n\
+                          78\r\n\
+                          43\r\n\
+                          76\r\n\
+                          43\r\n\
+                          78\r\n\
+                          57\r\n\
+                          45\r\n\
+                          57\r\n\
+                          76\r\n\
+                          43\r\n\
+                          43\r\n\
+                          76";
 
     #[test]
     fn read_input_works() {
-        let raw = get_raw_input("inputs/day_1_sample.txt").unwrap();
+        let raw = get_raw_input("inputs/day_1.txt").unwrap();
         assert_eq!(
             raw.lines().count(),
-            21,
-            "sample has 21 lines, last without newline"
+            2010,
+            "real input has 2010 lines"
         );
     }
 
