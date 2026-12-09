@@ -1,11 +1,20 @@
 //! Day 6 — Obscured Airfield.
 //!
-//! Jeff writes the solution. This file is scaffolding only: an entry
-//! point, the input contract, and an example gate that is currently
-//! failing on purpose.
+//!   text ──parse_wires──▶ Wires ──farthest_ring──▶ a score per light
+//!        ──smallest score──▶ the light in the middle
+//!
+//!   Wires            [Jeff] a lookup table: light → the lights wired to it.
+//!                            connect() is UNDIRECTED by design — one wire,
+//!                            two arrows, so the caller never thinks about it.
+//!   parse_wires      [Jeff, solo] two cuts: split_once('-'), then split(',')
+//!   farthest_ring    [Jeff] frontier BFS: rings from a start light until
+//!                            they run out; the ring count IS the distance
+//!                            to the farthest light.
+//!   part1            [Jeff] score every light, keep the smallest.
+//!             ──▶ ★ 1500, accepted Dec 9.
 
 use common::read_input;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Default)]
 struct Wires {
@@ -16,35 +25,69 @@ impl Wires {
     /// Record that 'a' and 'b' are wired together.
     /// Must be askable in either order afterwards.
     fn connect(&mut self, a: u64, b: u64) {
-        todo!()
+        self.connections.entry(a).or_default().push(b);
+        self.connections.entry(b).or_default().push(a);
     }
 
     /// The lights one wire away from 'light'.
     fn neighbors(&self, light: u64) -> &[u64] {
-        todo!()
+        self.connections.get(&light).map_or(&[], |v| v)
     }
 }
 
 fn parse_wires(input: &str) -> Wires {
-    let raw_wires = input.lines().collect::<Vec<&str>>();
-    for raw_wire in raw_wires {
+    let mut wires = Wires::default();
+    for raw_wire in input.lines() {
         let Some((light, list)) = raw_wire.split_once('-') else {
             continue;
         };
-        println!("light = {:?}, list = {:?}", light, list);
+
         for id in list.split(',') {
-            println!("     id = {:?}", id);
+            wires.connect(light.parse::<u64>().unwrap(), id.parse::<u64>().unwrap());
         }
     }
 
-    Wires::default()
+    wires
+}
+
+fn farthest_ring(wires: &Wires, start: u64) -> u64 {
+    let mut pile = HashSet::from([start]);
+    let mut frontier = HashSet::from([start]);
+    let mut ring = 0;
+
+    loop {
+        let mut next: HashSet<u64> = HashSet::new();
+        for light in &frontier {
+            for n in wires.neighbors(*light) {
+                if !pile.contains(n) {
+                    next.insert(*n);
+                }
+            }
+        }
+
+        if next.is_empty() {
+            return ring;
+        }
+
+        pile.extend(next.iter());
+        frontier = next;
+        ring += 1;
+    }
 }
 
 fn part1(input: &str) -> u64 {
     let wires = parse_wires(input);
-    println!("{:?}", wires);
+    let mut best_light = 0;
+    let mut best_ring = u64::MAX;
+    for light in wires.connections.keys() {
+        let score = farthest_ring(&wires, *light);
+        if score < best_ring {
+            best_ring = score;
+            best_light = *light;
+        }
+    }
 
-    0
+    best_light
 }
 
 fn main() -> std::io::Result<()> {
@@ -69,5 +112,25 @@ mod tests {
     #[test]
     fn example_middle_light_is_6() {
         assert_eq!(part1(EXAMPLE), 6);
+    }
+
+    #[test]
+    fn parse_wires_records_each_line() {
+        let wires = parse_wires(EXAMPLE);
+        assert!(wires.neighbors(5).contains(&7));
+    }
+
+    #[test]
+    fn connect_is_askable_in_either_direction() {
+        let mut wires = Wires::default();
+        wires.connect(8, 3);
+        assert!(wires.neighbors(8).contains(&3));
+        assert!(wires.neighbors(3).contains(&8));
+    }
+
+    #[test]
+    fn farthest_ring_from_6_is_2() {
+        let wires = parse_wires(EXAMPLE);
+        assert_eq!(farthest_ring(&wires, 6), 2);
     }
 }
