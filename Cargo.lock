@@ -4,46 +4,46 @@ version = 4
 
 [[package]]
 name = "common"
-version = "0.5.2"
+version = "0.6.2"
 
 [[package]]
 name = "day1"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day2"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day3"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day4"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day5"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
 
 [[package]]
 name = "day6"
-version = "0.5.2"
+version = "0.6.2"
 dependencies = [
  "common",
 ]
