@@ -163,11 +163,7 @@ mod tests {
     #[test]
     fn read_input_works() {
         let raw = get_raw_input("inputs/day_1.txt").unwrap();
-        assert_eq!(
-            raw.lines().count(),
-            2010,
-            "real input has 2010 lines"
-        );
+        assert_eq!(raw.lines().count(), 2010, "real input has 2010 lines");
     }
 
     #[test]
