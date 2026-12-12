@@ -12,3 +12,5 @@ Thumbs.db
 
 # Private session notes: plans, contracts, rep logs
 .plans/
+# Scratch experiments (twins, probes, prediction-lab toys)
+.scratch/
