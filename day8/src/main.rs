@@ -2,6 +2,31 @@
 //!
 //!   text ──parse_params──▶ Params ──grow (one_step loop)──▶ the field
 //!        ──read the window──▶ the password, printed   ★ shjgrcqwhjqcshqc
+//!        ──PART 2: same window, 10^14 further out──▶ traced home letter
+//!           by letter through the ancestry walk — string never built
+//!                                              ★ csjhwqgrccjgrcsh
+//!
+//!   ── PART 2 ──────────────────────────────────────────────────────
+//!   The warden adds 100000000000000 to Password start. Building the
+//!   string is dead (~100 TB), so the password's letters are each
+//!   traced to their parent — the earlier position they were copied
+//!   from — until the chain lands in the seed. THE ANCESTRY FACT: the
+//!   machine never invents letters; one_step only copies, so every
+//!   position past the seed has exactly one parent and every chain
+//!   terminates. A chain from 10^14 is ~5 jumps (each ≈ a square root
+//!   on the position). Found ONLY after a long night of "I'm not
+//!   getting this" — the parent rule was worked out BY HAND on
+//!   printed step-2/3 tables (8/8 verified vs the explorer), the
+//!   last-slot law DISCOVERED by Jeff from his own answers ("they're
+//!   the same"), then generalized, then SOLO-PREDICTED on unseen
+//!   positions (7→3, 66→16) before any code existed. Coach typed the
+//!   Rust at Jeff's explicit valve ("you are finishing off Part 2"),
+//!   Day-7-part-2 precedent; every test below is Jeff's hand ledger
+//!   frozen as a spec — including one WRONG hand answer (17→9, tried
+//!   at the tail of a long session) that the checker caught: the
+//!   formula beat the tired hand. block_end / isqrt / block_of /
+//!   parent_of / letter_at  [coach, from Jeff's hand-derived rule]
+//!   part2  [coach]
 //!
 //!   Params            the input contract: three labeled lines. The
 //!                     parser matches on the LABEL, so line order never
@@ -96,21 +121,108 @@ fn part1(input: &str) -> String {
 }
 
 // ============================================================================
-// PART 2
+// PART 2 — THE WARDEN'S ADDENDUM
 //
-// Unknown until Part 1 is submitted and the second half unlocks.
+// "Add 100000000000000 to the Password start." The window jumps to
+// ~position 10^14. Building the string is dead on arrival: ~100 TB of
+// RAM for a 16-letter answer. So the string is never built — every
+// letter of the password is traced HOME instead, one parent jump at
+// a time.
+//
+// THE ANCESTRY FACT (the one idea part 2 stands on): the machine
+// never invents letters. one_step only COPIES earlier letters
+// (flipped) onto the end. So every position past the seed is a copy
+// of exactly one earlier position — its PARENT — and every chain ends
+// in the seed. A chain from 10^14 is a handful of jumps: each jump is
+// roughly a square root on the position.
+//
+// THE PARENT RULE — Jeff's, worked out BY HAND the night before this
+// was typed: 8/8 predictions verified on the explorer (ledger:
+// .plans/day8-part2/plan.md). Block n is the chunk n..2n−1 of the old
+// string pasted REVERSED, so the block's last slot copies position n,
+// and each step back from the block's end copies one letter further
+// down the chunk. Hence:
+//
+//     parent(pos) = n + (block_end − pos)
 // ============================================================================
 
-/// text ──▶ the part-2 answer. (Door stays shut until part 1 is a star.)
+/// Where block `n` ends — its last position. (Block n is what step n
+/// appended: n letters. The part-1 growth sum, read as boundaries:
+/// 6, 8, 11, 15, 20, 26, ... for the example's 5-letter seed.)
+fn block_end(n: u64, seed_len: u64) -> u64 {
+    seed_len + n * (n + 1) / 2
+}
+
+/// Floor square root, Newton's method, integer-only — no floats near
+/// the addresses, no rounding surprises at 10^14 scale.
+fn isqrt(v: u64) -> u64 {
+    if v < 2 {
+        return v;
+    }
+    let mut x = v;
+    let mut y = (x + 1) / 2;
+    while y < x {
+        x = y;
+        y = (x + v / x) / 2;
+    }
+    x
+}
+
+/// Which block a position lives in: the first n with block_end(n) ≥
+/// pos. This is Jeff's endings-list scan (block of 17? walk 6, 8, 11,
+/// 15, 20 — first ending that reaches past 17 wins), with a
+/// square-root estimate so the walk starts one step from home.
+fn block_of(pos: u64, seed_len: u64) -> u64 {
+    // n(n+1)/2 ≈ pos − seed_len  ⟺  n ≈ √(2·(pos − seed_len))
+    let mut n = isqrt(2 * (pos - seed_len)).max(1);
+    while n > 1 && block_end(n - 1, seed_len) >= pos {
+        n -= 1; // estimate landed high: back up to the FIRST reaching block
+    }
+    while block_end(n, seed_len) < pos {
+        n += 1; // estimate landed low: keep walking
+    }
+    n
+}
+
+/// The parent of a position: the earlier position whose letter it is
+/// a copy of. `None` for seed positions — nobody copied those; that
+/// is where every chain ends. (Jeff's rule; see banner.)
+fn parent_of(pos: u64, seed_len: u64) -> Option<u64> {
+    if pos <= seed_len {
+        return None;
+    }
+    let n = block_of(pos, seed_len);
+    Some(n + block_end(n, seed_len) - pos)
+}
+
+/// The letter at ANY position, string never built: walk the parent
+/// chain until it lands in the seed, then read the seed letter.
+/// Parents strictly decrease (each block copies from the shorter
+/// string that existed before its step), so the walk terminates —
+/// always at the seed, a handful of jumps from anywhere.
+fn letter_at(pos: u64, seed: &str) -> char {
+    let seed_len = seed.len() as u64;
+    let mut p = pos;
+    while p > seed_len {
+        p = parent_of(p, seed_len).expect("every position past the seed has a parent");
+    }
+    seed.chars().nth((p - 1) as usize).expect("the chain ends inside the seed")
+}
+
+// PART 2 — pipeline: raw text -> the same window, 10^14 further out,
+// each of its letters traced home to the seed independently
 fn part2(input: &str) -> String {
-    let _params = parse_params(input);
-    todo!()
+    let params = parse_params(input);
+    let start = params.start + 100_000_000_000_000; // the warden's addendum
+    (0..params.length as u64)
+        .map(|i| letter_at(start + i, &params.seed))
+        .collect()
 }
 
 fn main() -> std::io::Result<()> {
     let raw_input = read_input("inputs/day_8.txt")?;
-    println!("{}", part1(&raw_input));
-    // part2(&raw_input) — wired up once part 1 is submitted.
+    println!("{}", part1(&raw_input)); // shjgrcqwhjqcshqc
+    println!("{}", part2(&raw_input)); // ★ part 2
     Ok(())
 }
 
@@ -184,9 +296,89 @@ mod tests {
         assert_eq!(one_step("abcde", 1), WALKTHROUGH[0]);
     }
 
-    /// THE GATE — red on purpose until part 1 exists.
+    /// THE PART-1 GATE: the published window, build-and-read.
     #[test]
     fn example_password_gate() {
         assert_eq!(part1(EXAMPLE), "dceacbed");
+    }
+
+    // ── PART 2 tests ────────────────────────────────────────────────
+    /// Block boundaries — the hand Q&A, now a spec: block 1 is the
+    /// single slot [6, 6]; block 6 spans [21, 26]; block 11 ends at
+    /// the final frame's last letter.
+    #[test]
+    fn block_boundaries_match_the_published_frames() {
+        assert_eq!(block_end(1, 5), 6);
+        assert_eq!(block_end(6, 5), 26);
+        assert_eq!(block_end(11, 5), 71);
+        assert_eq!(block_end(11, 5) - (11 - 1), 61, "block 11 spans 61..71");
+    }
+
+    /// The hand-verified ledger, frozen: every link below was PREDICTED
+    /// by hand first, then confirmed on the explorer (lookups 8→2 and
+    /// 11→3; the last-slot rule 71→11; the slope 70→12, 69→13, 66→16;
+    /// scans 34 and 17; the solo-formula flights 7→3 and 6→1).
+    #[test]
+    fn parent_links_match_the_hand_verified_ledger() {
+        assert_eq!(parent_of(8, 5), Some(2));
+        assert_eq!(parent_of(11, 5), Some(3));
+        assert_eq!(parent_of(71, 5), Some(11));
+        assert_eq!(parent_of(70, 5), Some(12));
+        assert_eq!(parent_of(69, 5), Some(13));
+        assert_eq!(parent_of(66, 5), Some(16));
+        assert_eq!(parent_of(34, 5), Some(15));
+        // 17 was answered by hand as 9 under mid-session fatigue — WRONG
+        // (9 holds 'e', 17 holds 'b'). Ground truth: 17 is in block 5,
+        // not block 6; parent = 5 + (20 - 17) = 8, which holds 'b'. The
+        // formula beat the tired hand; the checker settled the argument.
+        assert_eq!(parent_of(17, 5), Some(8));
+        assert_eq!(parent_of(7, 5), Some(3));
+        assert_eq!(parent_of(6, 5), Some(1));
+        assert_eq!(parent_of(4, 5), None, "seed positions have no parent");
+    }
+
+    /// THE CHECKER — the test that caught two coach bugs while the
+    /// parent formula was being built: every position past the seed
+    /// must hold the SAME letter as its parent, across all 66 letters
+    /// of the published final frame. Green means parent_of is a true
+    /// ancestry map, not an approximation.
+    #[test]
+    fn every_parent_holds_the_identical_letter() {
+        let frame = WALKTHROUGH[10]; // the 71-letter final frame
+        let seed = "abcde";
+        let letter_of = |p: u64| {
+            if p <= 5 {
+                seed.chars().nth(p as usize - 1).unwrap()
+            } else {
+                frame.chars().nth(p as usize - 1).unwrap()
+            }
+        };
+        for pos in 6..=71u64 {
+            let parent = parent_of(pos, 5).expect("frame positions have parents");
+            assert_eq!(
+                letter_of(parent),
+                frame.chars().nth(pos as usize - 1).unwrap(),
+                "position {} must hold its parent's (position {}'s) letter",
+                pos,
+                parent
+            );
+        }
+    }
+
+    /// Cross-implementation gate: the ancestry walk must reproduce the
+    /// part-1 BUILD-AND-READ on the published window — two completely
+    /// independent machines, one answer.
+    #[test]
+    fn ancestry_walk_agrees_with_part1_on_the_example_window() {
+        let spelled: String = (60..=67).map(|p| letter_at(p, "abcde")).collect();
+        assert_eq!(spelled, "dceacbed");
+    }
+
+    /// THE PART-2 GATE: the published example under the warden's
+    /// addendum — the 8 letters from position 60 + 10^14 — spell
+    /// `edebcaac`.
+    #[test]
+    fn part2_example_gate() {
+        assert_eq!(part2(EXAMPLE), "edebcaac");
     }
 }
