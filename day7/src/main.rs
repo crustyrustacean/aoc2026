@@ -169,7 +169,9 @@ fn resolve(rules: &Rules, target: &str) -> (i64, i64) {
             continue;
         }
 
-        let Some(rule) = rules.rule_for(name) else { continue; };
+        let Some(rule) = rules.rule_for(name) else {
+            continue;
+        };
 
         match rule {
             Rule::At { x, y } => {
@@ -205,7 +207,10 @@ fn resolve(rules: &Rules, target: &str) -> (i64, i64) {
         }
     }
 
-    known.get(target).copied().expect("target was never resolved")
+    known
+        .get(target)
+        .copied()
+        .expect("target was never resolved")
 }
 
 /// The published answer is a coordinate pair ("10185,13797"), so part1
@@ -513,8 +518,7 @@ D is between E and B"#;
         let all = parse_all_rules(EXAMPLE);
         let (names, eqs) = build_equations(&all);
         let n = names.len();
-        let idx: HashMap<&str, usize> =
-            names.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+        let idx: HashMap<&str, usize> = names.iter().enumerate().map(|(i, &s)| (s, i)).collect();
 
         let xs = rref_axis(n, &eqs, true);
         let ys = rref_axis(n, &eqs, false);
@@ -536,8 +540,7 @@ D is between E and B"#;
         let all = parse_all_rules(&raw);
         let (names, eqs) = build_equations(&all);
         let n = names.len();
-        let idx: HashMap<&str, usize> =
-            names.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+        let idx: HashMap<&str, usize> = names.iter().enumerate().map(|(i, &s)| (s, i)).collect();
 
         let xs = rref_axis(n, &eqs, true);
         let ys = rref_axis(n, &eqs, false);

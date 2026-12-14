@@ -113,7 +113,7 @@ fn part1(input: &str) -> String {
         s = one_step(&s, n);
         n += 1;
     }
-    let a= params.start as usize - 1;
+    let a = params.start as usize - 1;
     let b = params.start as usize + params.length - 1;
     let password = &s[a..b];
 
@@ -206,7 +206,9 @@ fn letter_at(pos: u64, seed: &str) -> char {
     while p > seed_len {
         p = parent_of(p, seed_len).expect("every position past the seed has a parent");
     }
-    seed.chars().nth((p - 1) as usize).expect("the chain ends inside the seed")
+    seed.chars()
+        .nth((p - 1) as usize)
+        .expect("the chain ends inside the seed")
 }
 
 // PART 2 — pipeline: raw text -> the same window, 10^14 further out,
