@@ -54,3 +54,10 @@ version = "0.7.2"
 dependencies = [
  "common",
 ]
+
+[[package]]
+name = "day8"
+version = "0.7.2"
+dependencies = [
+ "common",
+]
