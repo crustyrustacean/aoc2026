@@ -2,32 +2,32 @@
 
 use common::read_input;
 
-// ============================================================================
-// DAY 1 — THE MAP (the whole solution as one continuous line)
-//
-//   raw text ──stage 1──▶ ids ──stage 2──▶ candidates
-//             ──stage 3──▶ (id, count) pairs
-//             ──stage 4──▶ pairs, biggest count first
-//             ──stage 5──▶ multiply the top three IDs ──▶ one number
-//
-//   stage 1  parse_ids        [DONE, tested] text -> Vec<u64>
-//   stage 2  distinct_ids     [DONE, tested] each value once
-//   helper   count_of         [DONE, tested] how many of X?
-//   stage 3  id_count_pairs   [DONE, tested — Jeff]  glue id to its count
-//   stage 4  sort in part1    [DONE — Jeff]  biggest count first
-//   stage 5  multiply in p1   [DONE — Jeff]  the IDs, not the counts
-//             ──▶ ★ 9912526, accepted Dec 3. Every line Jeff's.
-// ============================================================================
+#[derive(Debug)]
+struct Part1 {
+    output: u64,
+}
+
+#[derive(Debug)]
+struct Part2 {
+    output: u64,
+}
+
+impl std::fmt::Display for Part1 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Three most common IDs: {}", self.output)
+    }
+}
+
+impl std::fmt::Display for Part2 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Product of the three most common IDs: {}", self.output)
+    }
+}
 
 fn get_raw_input(path: &str) -> std::io::Result<String> {
     read_input(path)
 }
 
-// ---------------------------------------------------------------------------
-// THE MAP, helper:  ids + "how many of X?" ──▶ a number
-// "Walk the list; tally matches of the target."  (your design, day 1)
-// ---------------------------------------------------------------------------
-/// How many times does `target` appear in `ids`?
 fn count_of(ids: &[u64], target: u64) -> usize {
     let mut count = 0;
     for id in ids.into_iter() {
@@ -39,12 +39,7 @@ fn count_of(ids: &[u64], target: u64) -> usize {
     count
 }
 
-// ---------------------------------------------------------------------------
-// THE MAP, stage 2:  ids ──▶ candidates
-// "Deal the cards into a new pile; skip any already in the pile."
-// The pile IS the memory -- no second "seen" list needed. (your design, day 1)
-// ---------------------------------------------------------------------------
-/// The distinct IDs in `ids`, in order of first appearance.
+
 fn distinct_ids(ids: &[u64]) -> Vec<u64> {
     let mut distinct: Vec<u64> = Vec::new();
     for id in ids.into_iter() {
@@ -56,19 +51,6 @@ fn distinct_ids(ids: &[u64]) -> Vec<u64> {
     distinct
 }
 
-// ---------------------------------------------------------------------------
-// THE MAP, stage 3:  ids ──▶ (id, count) pairs
-// [JEFF — TODO] Accumulator #4, the machinery you've written three times:
-//   empty Vec, mut, loop, push, survive to the end.
-// New cargo only: each push glues TWO facts — (candidate, its count) —
-// because stage 4 sorts by the counts, but stage 5 multiplies the IDs.
-//
-//   ids = [57, 55, 57, 57, 90]  ->  [(57, 3), (55, 1), (90, 1)]
-//
-// The test `id_count_pairs_matches_the_hand_trace` asserts exactly this trace.
-// ---------------------------------------------------------------------------
-/// Each distinct ID in `ids`, glued to how many times it appears.
-/// Order follows first appearance: [57, 55, 57, 90] -> [(57,1), (55,1), (90,1)]
 fn id_count_pairs(ids: &[u64]) -> Vec<(u64, usize)> {
     let mut pairs: Vec<(u64, usize)> = Vec::new();
     for id in distinct_ids(ids) {
@@ -78,11 +60,6 @@ fn id_count_pairs(ids: &[u64]) -> Vec<(u64, usize)> {
     pairs
 }
 
-// ---------------------------------------------------------------------------
-// THE MAP, stage 1:  raw text ──▶ ids
-// "Walk the lines; keep the ones that parse."  (your design, day 1)
-// ---------------------------------------------------------------------------
-/// Turns raw puzzle input into one ID per element.
 fn parse_ids(input: &str) -> Vec<u64> {
     let mut ids: Vec<u64> = Vec::new();
     for line in input.lines() {
@@ -95,32 +72,22 @@ fn parse_ids(input: &str) -> Vec<u64> {
     ids
 }
 
-fn part1(input: &str) -> u64 {
+fn part1(input: &str) -> Part1 {
     let ids = parse_ids(input);
     let mut pairs = id_count_pairs(&ids);
     pairs.sort_by(|a, b| b.1.cmp(&a.1));
-    pairs[0].0 * pairs[1].0 * pairs[2].0
+    let output = pairs[0].0 * pairs[1].0 * pairs[2].0;
+
+    Part1 { output }
 }
 
-// ============================================================================
-// PART 2 MAP — same pipeline, the question inverts: three LEAST common
-//
-//   ids ──id_count_pairs──▶ pairs        (stage 3 REUSED, no changes)
-//       ──sort by count ASCENDING──▶     (the sort card, flipped:
-//                                         a.1.cmp(&b.1) — swap the operands)
-//       ──multiply three IDs──▶          (.0 again — the bottom three now)
-//
-//   THE TRAP: ties at the bottom. Turned out empty — bottom tier was clean;
-//   the real bug was a DOUBLE sort flip (params renamed AND body flipped =
-//   net zero). Rule: invert exactly ONE thing. Caught by part2's test.
-//   ──▶ ★ accepted Dec 3. part2 = part1's pipeline, inverted tail.
-// ============================================================================
-
-fn part2(input: &str) -> u64 {
+fn part2(input: &str) -> Part2 {
     let ids = parse_ids(input); // stage 1 [DONE]             // stage 2 [DONE]
     let mut pairs = id_count_pairs(&ids);
     pairs.sort_by(|a, b| a.1.cmp(&b.1));
-    pairs[0].0 * pairs[1].0 * pairs[2].0
+    let output = pairs[0].0 * pairs[1].0 * pairs[2].0;
+
+    Part2 { output }
 }
 
 fn main() -> std::io::Result<()> {
@@ -135,9 +102,6 @@ fn main() -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    /// The published example from the puzzle text, hardcoded as a fixture
-    /// (was `inputs/day_1_sample.txt`). Kept byte-faithful to that file:
-    /// CRLF line endings, no trailing newline.
     const SAMPLE: &str = "57\r\n\
                           57\r\n\
                           55\r\n\
@@ -167,19 +131,6 @@ mod tests {
     }
 
     #[test]
-    fn part1_solves_the_published_example() {
-        // Expected value straight from the puzzle text: 76 * 57 * 43.
-        assert_eq!(part1(SAMPLE), 186_276);
-    }
-
-    #[test]
-    fn part2_solves_the_published_example() {
-        // From part 2's text: least common are 45, 78, 55; 45*78*55 = 193050.
-        // If this fails with a tie trouble, print pairs and count the bottom tier.
-        assert_eq!(part2(SAMPLE), 193_050);
-    }
-
-    #[test]
     fn parse_ids_reads_simple_list() {
         assert_eq!(parse_ids("57\n55"), vec![57, 55]);
     }
@@ -191,8 +142,6 @@ mod tests {
 
     #[test]
     fn parse_ids_strips_carriage_returns() {
-        // Your real input file is CRLF; `lines()` already handles it,
-        // this test pins that behavior so a refactor can't quietly drop it.
         assert_eq!(parse_ids("57\r\n55\r\n"), vec![57, 55]);
     }
 
@@ -229,8 +178,6 @@ mod tests {
 
     #[test]
     fn id_count_pairs_matches_the_hand_trace() {
-        // The exact trace from our conversation:
-        // ids = [57, 55, 57, 57, 90]
         let ids = vec![57, 55, 57, 57, 90];
         assert_eq!(id_count_pairs(&ids), vec![(57, 3), (55, 1), (90, 1)]);
     }
@@ -243,5 +190,17 @@ mod tests {
     #[test]
     fn id_count_pairs_of_empty_is_empty() {
         assert_eq!(id_count_pairs(&[]).len(), 0);
+    }
+
+     #[test]
+    fn part1_solves_the_published_example() {
+        let part1_soln = part1(SAMPLE);
+        assert_eq!(part1_soln.output, 186_276);
+    }
+
+    #[test]
+    fn part2_solves_the_published_example() {
+        let part2_soln = part2(SAMPLE);
+        assert_eq!(part2_soln.output, 193_050);
     }
 }
