@@ -20,7 +20,7 @@ impl std::fmt::Display for Part1 {
 
 impl std::fmt::Display for Part2 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Product of the three most common IDs: {}", self.output)
+        write!(f, "Product of the three least common IDs: {}", self.output)
     }
 }
 
@@ -38,7 +38,6 @@ fn count_of(ids: &[u64], target: u64) -> usize {
 
     count
 }
-
 
 fn distinct_ids(ids: &[u64]) -> Vec<u64> {
     let mut distinct: Vec<u64> = Vec::new();
@@ -192,15 +191,16 @@ mod tests {
         assert_eq!(id_count_pairs(&[]).len(), 0);
     }
 
-     #[test]
+    #[test]
     fn part1_solves_the_published_example() {
-        let part1_soln = part1(SAMPLE);
-        assert_eq!(part1_soln.output, 186_276);
+        assert_eq!(part1(SAMPLE).to_string(), "Three most common IDs: 186276");
     }
 
     #[test]
     fn part2_solves_the_published_example() {
-        let part2_soln = part2(SAMPLE);
-        assert_eq!(part2_soln.output, 193_050);
+        assert_eq!(
+            part2(SAMPLE).to_string(),
+            "Product of the three least common IDs: 193050"
+        );
     }
 }
