@@ -4,15 +4,97 @@
 //! trace of unknown shape, and '|-F7LJ' a known trace. Each trace
 //! glyph connects two of its four neighbors.
 //!
-//! Part 1: deduce every damaged trace whose shape is forced by its
-//! neighbors, then total the print time of every known trace.
+//! Part 1 — constraint propagation. Every damaged tile starts with all
+//! six glyphs as candidates. A glyph is eliminated when it contradicts
+//! a neighboring tile: it opens toward an edge or a '#', or it
+//! disagrees with a known trace (one opens toward the other, the other
+//! doesn't open back). Whenever a tile is left with a single candidate
+//! it is fixed, which may eliminate candidates in its neighbors, so
+//! the board is swept repeatedly until a full pass fixes nothing more.
+//! The answer is the total print time of every known tile: base cost
+//! times the position factor, 1 + rows above + 1000 * columns left.
 
 use common::read_input;
+
+#[derive(Debug)]
+struct Part1 {
+    output: u64,
+}
+
+#[derive(Debug)]
+struct Part2 {
+    output: u64,
+}
+
+impl std::fmt::Display for Part1 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Partially repaired mainboard: {} microseconds",
+            self.output
+        )
+    }
+}
+
+impl std::fmt::Display for Part2 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Fully repaired mainboard: {} microseconds", self.output)
+    }
+}
 
 /// The board, one char per tile.
 #[derive(Debug)]
 struct Problem {
     grid: Vec<Vec<char>>,
+}
+
+impl Problem {
+    /// Fix every damaged tile whose candidates have narrowed to one,
+    /// then sweep again: each fixed tile can eliminate candidates in
+    /// its neighbors. Stops when a full pass fixes nothing.
+    fn sweep(&mut self) {
+        loop {
+            let before = self.dots();
+            for r in 0..self.grid.len() {
+                for c in 0..self.grid[r].len() {
+                    if self.grid[r][c] == '.' {
+                        let candidates = compatible_dirs(&self.grid, r, c);
+                        if candidates.len() == 1 {
+                            self.grid[r][c] = candidates[0];
+                        }
+                    }
+                }
+            }
+            if self.dots() == before {
+                break;
+            }
+        }
+    }
+
+    /// Print time of every known trace: base cost times the position
+    /// factor, 1 + rows above + 1000 * columns left.
+    fn price(&self) -> u64 {
+        let mut total = 0u64;
+        for r in 0..self.grid.len() {
+            for c in 0..self.grid[r].len() {
+                let tile = self.grid[r][c];
+                if tile == '.' || tile == '#' {
+                    continue;
+                }
+                let base = COSTS
+                    .iter()
+                    .find(|(ch, _)| *ch == tile)
+                    .map(|(_, cost)| *cost)
+                    .expect("every trace glyph has a cost");
+                total += base * (1 + r as u64 + 1000 * c as u64);
+            }
+        }
+        total
+    }
+
+    fn dots(&self) -> usize {
+        self.grid.iter().flatten().filter(|&&t| t == '.').count()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Ord, PartialOrd)]
@@ -51,8 +133,9 @@ fn parse_problem(input: &str) -> Problem {
 ///
 /// * edge of the board or '#': the candidate must not open that way
 /// * '.': no constraint
-/// * a known trace: the candidate must open toward it if and only if
-///   that trace opens back
+/// * a known trace: the two must either open toward each other or
+///   both be closed (a stroke that is not met, or a demand that is
+///   not answered, is a contradiction)
 fn compatible_dirs(board: &[Vec<char>], r: usize, c: usize) -> Vec<char> {
     let mut alive: Vec<char> = SHAPES.iter().map(|(ch, _)| *ch).collect();
 
@@ -104,50 +187,12 @@ fn compatible_dirs(board: &[Vec<char>], r: usize, c: usize) -> Vec<char> {
     alive
 }
 
-/// Fill in every damaged trace that has exactly one compatible glyph,
-/// repeating until a full pass makes no further progress.
-fn sweep(board: &mut Vec<Vec<char>>) {
-    loop {
-        let before = board.iter().flatten().filter(|&&t| t == '.').count();
-        for r in 0..board.len() {
-            for c in 0..board[r].len() {
-                if board[r][c] == '.' {
-                    let candidates = compatible_dirs(board, r, c);
-                    if candidates.len() == 1 {
-                        board[r][c] = candidates[0];
-                    }
-                }
-            }
-        }
-        if board.iter().flatten().filter(|&&t| t == '.').count() == before {
-            break;
-        }
-    }
-}
-
-/// Print time of every known trace: base cost times the position
-/// factor, 1 + rows above + 1000 * columns left.
-fn part1(input: &str) -> u64 {
+fn part1(input: &str) -> Part1 {
     let mut problem = parse_problem(input);
-    sweep(&mut problem.grid);
-    let board = &problem.grid;
-
-    let mut total = 0u64;
-    for r in 0..board.len() {
-        for c in 0..board[r].len() {
-            let tile = board[r][c];
-            if tile == '.' || tile == '#' {
-                continue;
-            }
-            let base = COSTS
-                .iter()
-                .find(|(ch, _)| *ch == tile)
-                .map(|(_, cost)| *cost)
-                .expect("every trace glyph has a cost");
-            total += base * (1 + r as u64 + 1000 * c as u64);
-        }
+    problem.sweep();
+    Part1 {
+        output: problem.price(),
     }
-    total
 }
 
 fn main() -> std::io::Result<()> {
@@ -231,7 +276,7 @@ mod tests {
     #[test]
     fn sweep_reproduces_the_published_answer_board() {
         let mut board = parse_problem(EXAMPLE);
-        sweep(&mut board.grid);
+        board.sweep();
         let rows: Vec<String> = board
             .grid
             .into_iter()
@@ -244,7 +289,10 @@ mod tests {
     }
 
     #[test]
-    fn example_gate() {
-        assert_eq!(part1(EXAMPLE), 290521);
+    fn part1_solves_the_published_example() {
+        assert_eq!(
+            part1(EXAMPLE).to_string(),
+            "Partially repaired mainboard: 290521 microseconds"
+        );
     }
 }
