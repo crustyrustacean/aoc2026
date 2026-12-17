@@ -13,6 +13,24 @@
 //! the board is swept repeatedly until a full pass fixes nothing more.
 //! The answer is the total print time of every known tile: base cost
 //! times the position factor, 1 + rows above + 1000 * columns left.
+//!
+//! Part 2 — the same propagation on edges. Each tile has four edges
+//! (up/down/left/right), each decided as connected or not; every trace
+//! glyph is exactly the pair of connected edges. Three rules decide
+//! the rest: two edges connected forces the other two off; two edges
+//! off forces the other two on; three decided forces the fourth.
+//! Every decision is mirrored onto the neighbor's facing edge and
+//! both tiles re-queued.
+//!
+//! One more rule uses the fact that the answer is a single loop: the
+//! connected edges form paths, each with two loose ends (tiles with
+//! one edge on). If a path's two ends are adjacent, joining them would
+//! close that path into a loop of its own, so the edge between them
+//! is forced off. Union-find over the tiles tracks path membership.
+//!
+//! Rounds of local rules alternate with the loop rule until neither
+//! decides anything. Run from the parsed board this deduces more than
+//! the glyph rules of part 1 and fills every tile.
 
 use common::read_input;
 
@@ -94,6 +112,278 @@ impl Problem {
 
     fn dots(&self) -> usize {
         self.grid.iter().flatten().filter(|&&t| t == '.').count()
+    }
+
+    /// Decide every damaged tile by propagating edge constraints from
+    /// the parsed board (this makes `sweep` unnecessary for part 2:
+    /// the edge rules deduce strictly more than the glyph rules).
+    /// Panics if the input cannot be completed this way.
+    fn repair(&mut self) {
+        let rows = self.grid.len();
+        let cols = self.grid[0].len();
+        let mut edges = Edges::from_board(&self.grid);
+        let all: Vec<(usize, usize)> = (0..rows)
+            .flat_map(|r| (0..cols).map(move |c| (r, c)))
+            .filter(|&(r, c)| self.grid[r][c] != '#')
+            .collect();
+        // Rounds: a decision re-queues the tile and its facing neighbor;
+        // when the queue drains, re-prime with every tile in case a
+        // neighbor's change made this tile decidable. Stop when a whole
+        // round decides nothing.
+        let mut todo = all.clone();
+        loop {
+            let mut decided = 0;
+            while let Some((r, c)) = todo.pop() {
+                for d in DIRS {
+                    if let Some(on) = edges.forced(r, c, d) {
+                        edges.set(&mut todo, r, c, d, on);
+                        decided += 1;
+                    }
+                }
+            }
+            if decided == 0 && edges.forbid_early_loops(&mut todo) == 0 {
+                break;
+            }
+            if todo.is_empty() {
+                todo = all.clone();
+            }
+        }
+
+        for r in 0..rows {
+            for c in 0..cols {
+                if self.grid[r][c] == '.' {
+                    self.grid[r][c] = edges
+                        .glyph(r, c)
+                        .unwrap_or_else(|| panic!("tile ({r}, {c}) was never decided"));
+                }
+            }
+        }
+    }
+}
+
+const DIRS: [Dir; 4] = [Dir::Up, Dir::Down, Dir::Left, Dir::Right];
+
+impl Dir {
+    fn opposite(self) -> Dir {
+        match self {
+            Dir::Up => Dir::Down,
+            Dir::Down => Dir::Up,
+            Dir::Left => Dir::Right,
+            Dir::Right => Dir::Left,
+        }
+    }
+
+    /// The tile `(r, c)` reaches through this edge, if it is on the board.
+    fn step(self, r: usize, c: usize, rows: usize, cols: usize) -> Option<(usize, usize)> {
+        match self {
+            Dir::Up if r > 0 => Some((r - 1, c)),
+            Dir::Down if r + 1 < rows => Some((r + 1, c)),
+            Dir::Left if c > 0 => Some((r, c - 1)),
+            Dir::Right if c + 1 < cols => Some((r, c + 1)),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Edge {
+    Unknown,
+    On,
+    Off,
+}
+
+/// Flat index of edge `d` of tile `(r, c)` in an `Edges` with `cols` columns.
+fn idx(cols: usize, r: usize, c: usize, d: Dir) -> usize {
+    let di = match d {
+        Dir::Up => 0,
+        Dir::Down => 1,
+        Dir::Left => 2,
+        Dir::Right => 3,
+    };
+    (r * cols + c) * 4 + di
+}
+
+/// The four edges of every tile, with the invariant that an edge and
+/// the neighbor's facing edge always agree.
+struct Edges {
+    rows: usize,
+    cols: usize,
+    e: Vec<Edge>,
+    parent: Vec<usize>,
+}
+
+impl Edges {
+    fn from_board(grid: &[Vec<char>]) -> Self {
+        let rows = grid.len();
+        let cols = grid[0].len();
+        let mut edges = Edges {
+            rows,
+            cols,
+            e: vec![Edge::Unknown; rows * cols * 4],
+            parent: (0..rows * cols).collect(),
+        };
+        for r in 0..rows {
+            for c in 0..cols {
+                if let Some((_, dirs)) = SHAPES.iter().find(|(sh, _)| *sh == grid[r][c]) {
+                    for d in DIRS {
+                        edges.e[idx(edges.cols, r, c, d)] = if dirs.contains(&d) {
+                            Edge::On
+                        } else {
+                            Edge::Off
+                        };
+                    }
+                }
+                for d in DIRS {
+                    if d.step(r, c, rows, cols).is_none()
+                        || d.step(r, c, rows, cols)
+                            .map_or(false, |(nr, nc)| grid[nr][nc] == '#')
+                    {
+                        edges.e[idx(edges.cols, r, c, d)] = Edge::Off;
+                    }
+                }
+            }
+        }
+        // mirror every decided edge onto its neighbor
+        let copy = edges.e.clone();
+        for r in 0..rows {
+            for c in 0..cols {
+                for d in DIRS {
+                    let v = copy[idx(edges.cols, r, c, d)];
+                    if v != Edge::Unknown {
+                        if let Some((nr, nc)) = d.step(r, c, rows, cols) {
+                            edges.e[idx(edges.cols, nr, nc, d.opposite())] = v;
+                        }
+                    }
+                }
+            }
+        }
+        // join tiles across every connected edge (each edge once)
+        for r in 0..rows {
+            for c in 0..cols {
+                for d in [Dir::Down, Dir::Right] {
+                    if edges.e[idx(cols, r, c, d)] == Edge::On {
+                        if let Some((nr, nc)) = d.step(r, c, rows, cols) {
+                            let a = edges.find(r * cols + c);
+                            let b = edges.find(nr * cols + nc);
+                            edges.parent[a] = b;
+                        }
+                    }
+                }
+            }
+        }
+        edges
+    }
+
+    fn find(&mut self, x: usize) -> usize {
+        let mut x = x;
+        while self.parent[x] != x {
+            self.parent[x] = self.parent[self.parent[x]];
+            x = self.parent[x];
+        }
+        x
+    }
+
+    fn on_count(&self, r: usize, c: usize) -> usize {
+        DIRS.iter()
+            .filter(|&&d| self.e[idx(self.cols, r, c, d)] == Edge::On)
+            .count()
+    }
+
+    /// The loop rule. A path with exactly two loose ends (tiles with
+    /// one connected edge) must not close into a loop while tiles
+    /// remain undecided, so if those two ends are adjacent the edge
+    /// between them is forced off. Returns how many edges this decided.
+    fn forbid_early_loops(&mut self, todo: &mut Vec<(usize, usize)>) -> usize {
+        let (rows, cols) = (self.rows, self.cols);
+        let mut ends: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
+        for r in 0..rows {
+            for c in 0..cols {
+                if self.e[idx(cols, r, c, Dir::Up)] == Edge::Off
+                    && self.e[idx(cols, r, c, Dir::Down)] == Edge::Off
+                    && self.e[idx(cols, r, c, Dir::Left)] == Edge::Off
+                    && self.e[idx(cols, r, c, Dir::Right)] == Edge::Off
+                {
+                    continue; // obstruction
+                }
+                if self.on_count(r, c) == 1 {
+                    let root = self.find(r * cols + c);
+                    match ends.iter_mut().find(|(r0, _)| *r0 == root) {
+                        Some((_, v)) => v.push((r, c)),
+                        None => ends.push((root, vec![(r, c)])),
+                    }
+                }
+            }
+        }
+        let mut fired = 0;
+        for (_, tiles) in &ends {
+            if tiles.len() != 2 {
+                continue;
+            }
+            let (a, b) = (tiles[0], tiles[1]);
+            for d in DIRS {
+                if d.step(a.0, a.1, rows, cols) == Some(b)
+                    && self.e[idx(cols, a.0, a.1, d)] == Edge::Unknown
+                {
+                    self.set(todo, a.0, a.1, d, false);
+                    fired += 1;
+                    break;
+                }
+            }
+        }
+        fired
+    }
+
+    /// The state edge `d` of tile `(r, c)` must have, if the tile's other
+    /// three edges force one. A tile is a trace: exactly two edges on.
+    fn forced(&self, r: usize, c: usize, d: Dir) -> Option<bool> {
+        if self.e[idx(self.cols, r, c, d)] != Edge::Unknown {
+            return None;
+        }
+        let (mut on, mut off) = (0, 0);
+        for o in DIRS {
+            match self.e[idx(self.cols, r, c, o)] {
+                Edge::On => on += 1,
+                Edge::Off => off += 1,
+                Edge::Unknown => {}
+            }
+        }
+        match (on, off) {
+            (2, _) => Some(false), // two on: the rest are off
+            (_, 2) => Some(true),  // two off: the rest are on
+            (0, 3) => Some(false), // three off and none on: impossible, but decide it
+            _ => None,
+        }
+    }
+
+    fn set(&mut self, todo: &mut Vec<(usize, usize)>, r: usize, c: usize, d: Dir, on: bool) {
+        let v = if on { Edge::On } else { Edge::Off };
+        self.e[idx(self.cols, r, c, d)] = v;
+        todo.push((r, c)); // the tile's own counts just changed
+        if let Some((nr, nc)) = d.step(r, c, self.rows, self.cols) {
+            self.e[idx(self.cols, nr, nc, d.opposite())] = v;
+            if on {
+                let a = self.find(r * self.cols + c);
+                let b = self.find(nr * self.cols + nc);
+                self.parent[a] = b;
+            }
+            todo.push((nr, nc));
+        }
+    }
+
+    /// The glyph for a tile with exactly two edges on.
+    fn glyph(&self, r: usize, c: usize) -> Option<char> {
+        let dirs: Vec<Dir> = DIRS
+            .iter()
+            .filter(|&&d| self.e[idx(self.cols, r, c, d)] == Edge::On)
+            .copied()
+            .collect();
+        if dirs.len() != 2 {
+            return None;
+        }
+        SHAPES
+            .iter()
+            .find(|(_, sd)| sd.contains(&dirs[0]) && sd.contains(&dirs[1]))
+            .map(|(g, _)| *g)
     }
 }
 
@@ -195,9 +485,18 @@ fn part1(input: &str) -> Part1 {
     }
 }
 
+fn part2(input: &str) -> Part2 {
+    let mut problem = parse_problem(input);
+    problem.repair();
+    Part2 {
+        output: problem.price(),
+    }
+}
+
 fn main() -> std::io::Result<()> {
     let raw_input = read_input("inputs/day_9.txt")?;
     println!("{}", part1(&raw_input));
+    println!("{}", part2(&raw_input));
     Ok(())
 }
 
@@ -293,6 +592,31 @@ mod tests {
         assert_eq!(
             part1(EXAMPLE).to_string(),
             "Partially repaired mainboard: 290521 microseconds"
+        );
+    }
+
+    /// The puzzle's repaired board for the example: one closed loop
+    /// through all 34 trace tiles.
+    #[test]
+    fn repair_reproduces_the_published_example_board() {
+        let mut board = parse_problem(EXAMPLE);
+        board.repair();
+        let rows: Vec<String> = board
+            .grid
+            .into_iter()
+            .map(|row| row.into_iter().collect())
+            .collect();
+        assert_eq!(
+            rows,
+            ["F-7#F7", "L7|FJ|", "FJLJFJ", "L7F7L7", "FJ|L7|", "L-J#LJ"]
+        );
+    }
+
+    #[test]
+    fn part2_solves_the_published_example() {
+        assert_eq!(
+            part2(EXAMPLE).to_string(),
+            "Fully repaired mainboard: 662985 microseconds"
         );
     }
 }
